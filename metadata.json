@@ -1,0 +1,6 @@
+{
+  "name": "Resume Analyzer & ATS Checker",
+  "description": "An AI-powered application to analyze resumes against job descriptions, calculate ATS match score, identify missing skills, and get personalized recommendations using Gemini API.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
