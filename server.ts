@@ -10,7 +10,7 @@ import * as pdfParseNamespace from "pdf-parse";
 dotenv.config();
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 
 // Configure multer with memory storage and 10MB limit
 const storage = multer.memoryStorage();

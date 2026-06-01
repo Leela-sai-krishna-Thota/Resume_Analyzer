@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import { createContext, useContext, ReactNode } from "react";
 import { DesignThemeID, ThemeConfig, THEME_PRESETS } from "../lib/theme";
 
 interface ThemeContextType {
@@ -11,20 +11,13 @@ interface ThemeContextType {
 const CustomThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export function CustomThemeProvider({ children }: { children: ReactNode }) {
-  const [activeThemeId, setActiveThemeId] = useState<DesignThemeID>(() => {
-    const saved = localStorage.getItem("optima-design-theme") as DesignThemeID;
-    return saved in THEME_PRESETS ? saved : "indigo";
-  });
-
-  const setThemeId = (id: DesignThemeID) => {
-    if (id in THEME_PRESETS) {
-      setActiveThemeId(id);
-      localStorage.setItem("optima-design-theme", id);
-    }
-  };
-
+  const activeThemeId: DesignThemeID = "indigo";
   const theme = THEME_PRESETS[activeThemeId];
-  const presets = Object.values(THEME_PRESETS);
+  const presets = [theme];
+
+  const setThemeId = () => {
+    // Presets removed - default theme only
+  };
 
   return (
     <CustomThemeContext.Provider value={{ activeThemeId, theme, setThemeId, presets }}>
