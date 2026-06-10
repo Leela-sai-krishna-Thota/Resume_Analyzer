@@ -57,6 +57,26 @@ export default function UploadForm({ onSubmit, loading }: UploadFormProps) {
   const [resumeFile, setResumeFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const [loadingStep, setLoadingStep] = useState(0);
+
+  const loadingSteps = [
+    "Reading and parsing resume details...",
+    "Aligning qualifications with job criteria...",
+    "Evaluating hard & soft skills density...",
+    "Synthesizing prioritized recruiter recommendations...",
+    "Drafting results-focused cover letter..."
+  ];
+
+  React.useEffect(() => {
+    if (!loading) {
+      setLoadingStep(0);
+      return;
+    }
+    const interval = setInterval(() => {
+      setLoadingStep((prev) => (prev + 1) % loadingSteps.length);
+    }, 4500);
+    return () => clearInterval(interval);
+  }, [loading]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -328,13 +348,18 @@ export default function UploadForm({ onSubmit, loading }: UploadFormProps) {
           id="btn-analyze-submit"
         >
           {loading ? (
-            <>
-              <svg className="animate-spin h-5 w-5 text-white" fill="none" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-              </svg>
-              Parsing & Analyzing with Gemini AI...
-            </>
+            <div className="flex flex-col items-center justify-center gap-1.5 py-1">
+              <div className="inline-flex items-center justify-center gap-2">
+                <svg className="animate-spin h-5 w-5 text-white" fill="none" viewBox="0 0 24 24 animate-spin-slow">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                </svg>
+                <span className="font-semibold text-white">Analyzing profile with Gemini AI...</span>
+              </div>
+              <p className="text-xs text-indigo-200/90 font-mono font-medium animate-pulse max-w-sm sm:max-w-md truncate">
+                {loadingSteps[loadingStep]}
+              </p>
+            </div>
           ) : (
             <>
               Analyze & Evaluate Score

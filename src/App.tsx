@@ -296,7 +296,9 @@ export default function App() {
       </main>
 
       {/* Footer segment */}
-      <Footer />
+      <div className="print:hidden">
+        <Footer />
+      </div>
     </div>
   );
 }

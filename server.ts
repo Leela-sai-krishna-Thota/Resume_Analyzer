@@ -82,21 +82,21 @@ const getGeminiClient = () => {
 const generateWithRetryAndFallback = async (
   ai: ReturnType<typeof getGeminiClient>,
   contents: string,
-  schema: any
+  schema: any,
+  systemInstruction?: string
 ) => {
   const models = [
     "gemini-3.5-flash",
-    "gemini-3.1-pro-preview",
-    "gemini-flash-latest",
-    "gemini-3.1-flash-lite"
+    "gemini-3.1-flash-lite",
+    "gemini-3.1-pro-preview"
   ];
   let lastError: any = null;
 
   for (const model of models) {
     console.log(`[Gemini] Attempting content generation with model: ${model}`);
     
-    // Attempt up to 3 retries per model if transient error occurs
-    const maxRetries = 3;
+    // Attempt up to 2 retries per model if transient error occurs
+    const maxRetries = 2;
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
       try {
         const response = await ai.models.generateContent({
@@ -105,6 +105,7 @@ const generateWithRetryAndFallback = async (
           config: {
             responseMimeType: "application/json",
             responseSchema: schema,
+            systemInstruction,
           },
         });
         
@@ -118,14 +119,38 @@ const generateWithRetryAndFallback = async (
         const errMessage = err?.message || String(err);
         console.error(`[Gemini] Attempt ${attempt} failed with model ${model}:`, errMessage);
         
-        // Block prompt or safety-blocking: do not retry this model
-        if (errMessage.includes("400") || errMessage.includes("INVALID_ARGUMENT") || errMessage.includes("blocked") || errMessage.includes("safety")) {
-          console.log(`[Gemini] Non-transient error detected. Moving to next model option.`);
-          break; // move to next model
+        // Fast-fail and fallback to next model immediately for:
+        // - Non-transient exceptions like bad key, 403, 401, 400, safety block, etc.
+        // - Quota/Rate limit errors (429, RESOURCE_EXHAUSTED) as free tier quota might be exhausted.
+        // - Model overload/availability errors (503, UNAVAILABLE, high demand) to avoid blocking the user.
+        const shouldSkipToNextModel = 
+          errMessage.includes("400") || 
+          errMessage.includes("401") ||
+          errMessage.includes("403") ||
+          errMessage.includes("429") ||
+          errMessage.includes("503") ||
+          errMessage.includes("api key") ||
+          errMessage.includes("API_KEY") ||
+          errMessage.includes("PERMISSION_DENIED") ||
+          errMessage.includes("UNAUTHORIZED") ||
+          errMessage.includes("INVALID_ARGUMENT") || 
+          errMessage.includes("RESOURCE_EXHAUSTED") ||
+          errMessage.includes("UNAVAILABLE") ||
+          errMessage.includes("quota") ||
+          errMessage.includes("rate limit") ||
+          errMessage.includes("high demand") ||
+          errMessage.includes("overloaded") ||
+          errMessage.includes("temporary") ||
+          errMessage.includes("blocked") || 
+          errMessage.includes("safety");
+
+        if (shouldSkipToNextModel) {
+          console.log(`[Gemini] Error or rate limit indicates we should switch models immediately (${errMessage}). Safe-skipping directly to next model option.`);
+          break; // move to next model instantly
         }
 
         if (attempt < maxRetries) {
-          const delay = attempt * 1500;
+          const delay = attempt * 1000;
           console.log(`[Gemini] Backing off for ${delay}ms before next attempt...`);
           await new Promise((resolve) => setTimeout(resolve, delay));
         }
@@ -311,24 +336,23 @@ app.post("/api/analyze", rateLimiter, upload.single("resume"), async (req, res) 
 
     const ai = getGeminiClient();
 
-    const analysisPrompt = `
-      You are a meticulous ATS (Applicant Tracking System) expert and senior executive recruiter with 15+ years of experience.
-      Analyze the provided Resume Text against the target Job Description below. Be highly realistic, critical but constructive.
-      
-      Resume text:
-      """
-      ${resumeText}
-      """
+    const systemInstruction = `You are a meticulous ATS (Applicant Tracking System) expert and senior executive recruiter with 15+ years of experience. Analyze the provided resume text against the target job description. Be highly realistic, critical but constructive. Evaluate compatibility, identify gaps, match keywords, and craft improvements. Output in strict JSON format mapping directly to the responseSchema provided.`;
 
-      Job Description:
-      """
-      ${jobDescription}
-      """
+    const userContents = `
+Resume text:
+"""
+${resumeText}
+"""
 
-      Evaluate compatibility, identify gaps, match keywords, and craft improvements. Output in strict JSON format mapping directly to the responseSchema provided.
+Job Description:
+"""
+${jobDescription}
+"""
+
+Evaluate the resume compatibility against the job description, compute the ATS match score, identify present and missing keywords, suggest section-by-section improvements, provide an optimized professional profile summary, and generate a bespoke targeted cover letter.
     `;
 
-    const response = await generateWithRetryAndFallback(ai, analysisPrompt, {
+    const response = await generateWithRetryAndFallback(ai, userContents, {
       type: Type.OBJECT,
       required: [
         "atsScore",
@@ -506,7 +530,7 @@ app.post("/api/analyze", rateLimiter, upload.single("resume"), async (req, res) 
           description: "A professionally crafted, bespoke cover letter matching this resume to this specific job. Tailor it beautifully, showing custom enthusiasm, high relevance, and leave placeholders [Name], [Contact info] etc."
         }
       }
-    });
+    }, systemInstruction);
 
     const parsedData = parseGeminiResponse(response.text || "{}");
     return res.json({

@@ -12,7 +12,7 @@ export default function Navbar({ darkMode, toggleDarkMode, onReset, hasResult }:
   const { theme } = useCustomTheme();
 
   return (
-    <nav className="sticky top-0 z-50 backdrop-blur-md bg-white/75 dark:bg-[#09090b]/50 border-b border-zinc-200 dark:border-zinc-805 transition-colors duration-300">
+    <nav className="sticky top-0 z-50 backdrop-blur-md bg-white/75 dark:bg-[#09090b]/50 border-b border-zinc-200 dark:border-zinc-805 transition-colors duration-300 print:hidden">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
           <div className="flex items-center space-x-3 cursor-pointer" onClick={onReset} id="logo-branding">
